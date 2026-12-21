@@ -13,7 +13,7 @@ export async function getCustomerOrders(
   const session = await requireAuth();
   const filters = listOrdersQuerySchema.parse(rawFilters ?? {});
 
-  return OrderRepository.findPaginated({
+  const result = await OrderRepository.findPaginated({
     userId: session.user.id,
     q: filters.q,
     status: filters.status,
@@ -21,6 +21,11 @@ export async function getCustomerOrders(
     page: filters.page,
     limit: filters.limit,
   });
+  if (session.user.role === "admin") return result;
+  return {
+    ...result,
+    items: result.items.map((order) => ({ ...order, errorMessage: null })),
+  };
 }
 
 export async function getAdminOrders(
@@ -52,9 +57,20 @@ export async function getOrderDetail(
     throw new NotFoundError("Order not found");
   }
 
-  if (session.user.role !== "admin" && order.userId !== session.user.id) {
+  if (session.user.role === "admin") return order;
+  if (order.userId !== session.user.id) {
     throw new ForbiddenError("You do not have access to this order");
   }
 
-  return order;
+  // Both the detail page and the status API consume this record. Free-text
+  // audit reasons can retain diagnostics even after an order is retried.
+  return {
+    ...order,
+    errorMessage: null,
+    mailboxes: order.mailboxes.map((mailbox) => ({
+      ...mailbox,
+      errorMessage: null,
+    })),
+    auditLogs: order.auditLogs.map((entry) => ({ ...entry, reason: null })),
+  };
 }

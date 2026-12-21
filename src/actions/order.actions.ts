@@ -18,7 +18,10 @@ export async function createOrderAction(
     revalidatePath("/orders");
     revalidatePath("/admin/orders");
 
-    return actionOk(order);
+    // An idempotent submission may return a previously failed order.
+    return actionOk(
+      session.user.role === "admin" ? order : { ...order, errorMessage: null },
+    );
   } catch (error) {
     return handleActionError(error);
   }

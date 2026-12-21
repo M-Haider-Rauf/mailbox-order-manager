@@ -78,7 +78,7 @@ async function OrderDetail({ params, searchParams }: Props) {
           </div>
         )}
       </div>
-      {order.errorMessage && (
+      {admin && order.errorMessage && (
         <Alert variant="destructive">
           <CircleAlert />
           <AlertTitle>Provisioning error</AlertTitle>
@@ -162,7 +162,7 @@ async function OrderDetail({ params, searchParams }: Props) {
                     <TableHead className="md:min-w-48 lg:min-w-64">
                       External ID
                     </TableHead>
-                    <TableHead>Error</TableHead>
+                    {admin && <TableHead>Error</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody className="max-md:block">
@@ -199,13 +199,15 @@ async function OrderDetail({ params, searchParams }: Props) {
                           <span className="max-md:hidden">—</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-destructive">
-                        {m.errorMessage || (
-                          <span className="max-md:hidden text-muted-foreground">
-                            —
-                          </span>
-                        )}
-                      </TableCell>
+                      {admin && (
+                        <TableCell className="text-destructive">
+                          {m.errorMessage || (
+                            <span className="max-md:hidden text-muted-foreground">
+                              —
+                            </span>
+                          )}
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -231,7 +233,7 @@ async function OrderDetail({ params, searchParams }: Props) {
                           : "Created as"}{" "}
                         <StatusBadge status={entry.toStatus} />
                       </div>
-                      {entry.reason && (
+                      {admin && entry.reason && (
                         <p className="wrap-anywhere">{entry.reason}</p>
                       )}
                     </div>
