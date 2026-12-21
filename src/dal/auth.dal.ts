@@ -27,7 +27,7 @@ export const getSession = cache(async (): Promise<AuthSession | null> => {
     headers: requestHeaders,
   });
 
-  if (!result) {
+  if (!result || result.user.disabled) {
     return null;
   }
 

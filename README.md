@@ -88,7 +88,7 @@ The worker polls PostgreSQL every `WORKER_POLL_INTERVAL_MS` (default `2000ms`), 
 | **Customer 1** | `customer1@example.com` | `Customer123!` | `/orders` |
 | **Customer 2** | `customer2@example.com` | `Customer123!` | `/orders` |
 
-On `/login`, you can also click **Use** next to any seeded account to pre-fill the credentials for quick local testing.
+Admins can create additional customer or admin accounts, reset any user's password, and disable or re-enable accounts from `/admin/users`. All signed-in users can change their own password from `/account`.
 
 ---
 

@@ -14,14 +14,17 @@ function getNavItems(role: UserRole): NavItem[] {
   if (role === "admin") {
     return [
       { href: "/admin/orders", label: "All orders" },
+      { href: "/admin/users", label: "Users" },
       { href: "/orders", label: "My orders", matchExact: true },
       { href: "/orders/new", label: "New order", matchExact: true },
+      { href: "/account", label: "Account", matchExact: true },
     ];
   }
 
   return [
     { href: "/orders", label: "Orders", matchExact: true },
     { href: "/orders/new", label: "New order", matchExact: true },
+    { href: "/account", label: "Account", matchExact: true },
   ];
 }
 
@@ -30,7 +33,7 @@ export function NavLinks({ role }: { role: UserRole }) {
   const items = getNavItems(role);
 
   return (
-    <nav aria-label="Primary" className="flex items-center gap-1 sm:gap-2">
+    <nav aria-label="Primary" className="flex flex-wrap items-center gap-1 sm:gap-1.5">
       {items.map((item) => {
         const isActive = item.matchExact
           ? pathname === item.href

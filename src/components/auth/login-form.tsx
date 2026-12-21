@@ -2,48 +2,17 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { RoleBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
-  CardWell,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { loginSchema } from "@/domain/schemas";
 import type { UserRole } from "@/domain/types";
 import { authClient } from "@/lib/auth-client";
-
-interface SeededHint {
-  label: string;
-  email: string;
-  password: string;
-  role: UserRole;
-}
-
-const SEEDED_ACCOUNTS: readonly SeededHint[] = [
-  {
-    label: "Admin",
-    email: "admin@example.com",
-    password: "Admin123!",
-    role: "admin",
-  },
-  {
-    label: "Customer 1",
-    email: "customer1@example.com",
-    password: "Customer123!",
-    role: "customer",
-  },
-  {
-    label: "Customer 2",
-    email: "customer2@example.com",
-    password: "Customer123!",
-    role: "customer",
-  },
-];
 
 export function LoginForm() {
   const router = useRouter();
@@ -94,13 +63,6 @@ export function LoginForm() {
       router.push(role === "admin" ? "/admin/orders" : "/orders");
       router.refresh();
     });
-  }
-
-  function fillSeeded(account: SeededHint) {
-    setEmail(account.email);
-    setPassword(account.password);
-    setFieldErrors({});
-    setFormError(null);
   }
 
   return (
@@ -186,45 +148,6 @@ export function LoginForm() {
               {isPending ? "Signing in..." : "Sign in"}
             </Button>
           </form>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="mb-3">
-          <CardTitle>Seeded accounts</CardTitle>
-          <CardDescription>
-            Select any seeded account below to populate the form for local
-            testing.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          {SEEDED_ACCOUNTS.map((account) => (
-            <CardWell
-              key={account.email}
-              className="flex items-center justify-between gap-3 p-3"
-            >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-mono text-[12px] font-medium text-ink-primary">
-                    {account.email}
-                  </span>
-                  <RoleBadge role={account.role} />
-                </div>
-                <p className="mt-0.5 font-mono text-[11px] text-ink-secondary">
-                  {account.password}
-                </p>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                pill
-                disabled={isPending}
-                onClick={() => fillSeeded(account)}
-              >
-                Use
-              </Button>
-            </CardWell>
-          ))}
         </CardContent>
       </Card>
     </div>
