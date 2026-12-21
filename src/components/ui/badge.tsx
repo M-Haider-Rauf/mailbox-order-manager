@@ -1,92 +1,47 @@
-import type {
-  MailboxStatus,
-  OrderStatus,
-  Provider,
-  UserRole,
-} from "@/domain/types";
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
+import { Slot } from "radix-ui";
 
-type CombinedStatus = OrderStatus | MailboxStatus;
+const badgeVariants = cva(
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+        secondary:
+          "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
+        destructive:
+          "bg-destructive text-white focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/90",
+        outline:
+          "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        link: "text-foreground underline-offset-4 [a&]:hover:underline",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  },
+);
 
-const statusStyles: Record<
-  CombinedStatus,
-  { pill: string; dot: string; label: string; pulse?: boolean }
-> = {
-  PENDING: {
-    pill: "bg-status-warning-soft text-[#B81D46] border border-accent/15",
-    dot: "bg-status-warning",
-    label: "Pending",
-  },
-  PROVISIONING: {
-    pill: "bg-status-info-soft text-[#1D4ED8] border border-status-info/20",
-    dot: "bg-status-info",
-    label: "Provisioning",
-    pulse: true,
-  },
-  ACTIVE: {
-    pill: "bg-status-success-soft text-[#047857] border border-status-success/20",
-    dot: "bg-status-success",
-    label: "Active",
-  },
-  FAILED: {
-    pill: "bg-status-danger-soft text-accent-hover border border-accent/20",
-    dot: "bg-status-danger",
-    label: "Failed",
-  },
-};
-
-export function StatusBadge({ status }: { status: CombinedStatus }) {
-  const style = statusStyles[status];
+function Badge({
+  className,
+  variant = "default",
+  asChild = false,
+  ...props
+}: React.ComponentProps<"span"> &
+  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot.Root : "span";
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-[0.01em] ${style.pill}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`h-1.5 w-1.5 rounded-full ${style.dot} ${style.pulse ? "animate-pulse-subtle" : ""}`}
-      />
-      {style.label}
-    </span>
+    <Comp
+      data-slot="badge"
+      data-variant={variant}
+      className={cn(badgeVariants({ variant }), className)}
+      {...props}
+    />
   );
 }
 
-const providerConfig: Record<Provider, { label: string; dot: string }> = {
-  google: {
-    label: "Google Workspace",
-    dot: "bg-[#4285F4]",
-  },
-  microsoft: {
-    label: "Microsoft 365",
-    dot: "bg-[#111315]",
-  },
-};
-
-export function ProviderBadge({ provider }: { provider: Provider }) {
-  const config = providerConfig[provider];
-
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-alt border border-border-hairline px-2.5 py-1 text-[11px] font-semibold tracking-[0.01em] text-ink-primary">
-      <span
-        aria-hidden="true"
-        className={`h-1.5 w-1.5 rounded-full ${config.dot}`}
-      />
-      {config.label}
-    </span>
-  );
-}
-
-export function RoleBadge({ role }: { role: UserRole }) {
-  const isAdmin = role === "admin";
-
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.01em] ${
-        isAdmin
-          ? "bg-accent-soft text-accent border border-accent/15"
-          : "bg-nav-idle text-ink-secondary"
-      }`}
-    >
-      {isAdmin ? "Admin" : "Customer"}
-    </span>
-  );
-}
+export { Badge, badgeVariants };

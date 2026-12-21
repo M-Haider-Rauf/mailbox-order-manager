@@ -33,10 +33,10 @@ export function OrderStatusPoller({
   }
 
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-alt border border-border-hairline px-3 py-1 text-[11px] font-semibold text-ink-secondary">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-background border px-3 py-1 text-[11px] font-semibold text-muted-foreground">
       <span
         aria-hidden="true"
-        className="h-1.5 w-1.5 rounded-full bg-status-info animate-pulse-subtle"
+        className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse"
       />
       Refreshing status every {Math.round(intervalMs / 1000)}s
     </span>

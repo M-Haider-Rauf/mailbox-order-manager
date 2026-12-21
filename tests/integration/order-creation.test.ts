@@ -1,3 +1,4 @@
+import { OrderRepository } from "@/repositories/order.repository";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -41,10 +42,55 @@ describe("order creation integration", () => {
   });
 
   afterAll(async () => {
-    await db
-      .delete(user)
-      .where(inArray(user.id, [testUserId, otherUserId]));
+    await db.delete(user).where(inArray(user.id, [testUserId, otherUserId]));
     await pool.end();
+  });
+
+  it("searches literal domains within the customer, provider and status scope before pagination", async () => {
+    const prefix = randomUUID();
+    for (const [index, userId] of [
+      testUserId,
+      testUserId,
+      testUserId,
+      otherUserId,
+    ].entries()) {
+      const order = await OrderService.createOrder(
+        { id: userId },
+        {
+          domain: prefix + index + ".example.org",
+          provider: index === 2 ? "microsoft" : "google",
+          mailboxCount: 1,
+          idempotencyKey: randomUUID(),
+        },
+      );
+      createdOrderIds.add(order.id);
+    }
+
+    const filters = {
+      userId: testUserId,
+      q: prefix.toUpperCase(),
+      provider: "google",
+      status: "PENDING",
+      limit: 1,
+      page: 1,
+    } as const;
+    const first = await OrderRepository.findPaginated(filters);
+    const second = await OrderRepository.findPaginated({ ...filters, page: 2 });
+    expect(first).toMatchObject({ total: 2, totalPages: 2 });
+    expect(first.items[0]?.userId).toBe(testUserId);
+    expect(second.items[0]?.userId).toBe(testUserId);
+    expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
+    expect(
+      (await OrderRepository.findPaginated({ ...filters, userId: undefined }))
+        .total,
+    ).toBe(3);
+    expect(
+      (await OrderRepository.findPaginated({ ...filters, status: "ACTIVE" }))
+        .total,
+    ).toBe(0);
+    expect(
+      (await OrderRepository.findPaginated({ ...filters, q: "%" })).total,
+    ).toBe(0);
   });
 
   it("persists a new order in PENDING status with an initial audit log entry", async () => {

@@ -1,18 +1,24 @@
 "use client";
+import { Card, CardContent, CardTitle, CardHeader } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Field, FieldLabel, FieldError } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ProviderLabel } from "./labels";
+import { PROVIDERS } from "@/domain/types";
+import { MailPlus } from "lucide-react";
 
-import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createOrderAction } from "@/actions/order.actions";
-import { Button, buttonClassName } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardWell,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { InputField, FormError, SubmitButton } from "@/components/form-fields";
 import type { Provider } from "@/domain/types";
 
 interface FieldErrors {
@@ -30,8 +36,9 @@ function extractFieldErrors(details: unknown): FieldErrors {
     return {};
   }
 
-  const raw = (details as { fieldErrors?: Record<string, string[] | undefined> })
-    .fieldErrors;
+  const raw = (
+    details as { fieldErrors?: Record<string, string[] | undefined> }
+  ).fieldErrors;
   if (!raw) {
     return {};
   }
@@ -43,7 +50,13 @@ function extractFieldErrors(details: unknown): FieldErrors {
   };
 }
 
-export function CreateOrderForm() {
+export function CreateOrderForm({
+  backHref,
+  context,
+}: {
+  backHref: string;
+  context: string;
+}) {
   const router = useRouter();
   const idempotencyKeyRef = useRef<string | null>(null);
   const [domain, setDomain] = useState("");
@@ -85,199 +98,115 @@ export function CreateOrderForm() {
         return;
       }
 
-      router.push(`/orders/${result.data.id}`);
+      // Next.js can preserve the form when navigating back to this route.
+      idempotencyKeyRef.current = null;
+      setDomain("");
+      setMailboxCount("5");
+      setProvider("google");
+      router.replace(`/orders/${result.data.id}?${context}`);
       router.refresh();
     });
   }
 
-  const parsedCount = Number.parseInt(mailboxCount, 10);
-  const displayCount =
-    Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : 0;
-  const previewDomain = domain.trim().toLowerCase() || "example.com";
-
+  const count = Number(mailboxCount);
   return (
-    <div className="grid gap-5 lg:grid-cols-3">
-      <Card className="lg:col-span-2">
-        <CardHeader>
-          <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.02em] text-ink-primary">
-            Create mailbox order
-          </h1>
-          <CardDescription>
-            Request a batch of pre-warmed mailboxes for your sending domain.
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
-            {formError && (
-              <div
-                role="alert"
-                className="rounded-[12px] border border-accent/20 bg-accent-soft px-3.5 py-2.5 text-[13px] font-medium text-accent-hover"
-              >
-                {formError}
-              </div>
-            )}
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="domain"
-                className="text-[13px] font-semibold text-ink-primary"
-              >
-                Domain
-              </label>
-              <Input
-                id="domain"
-                name="domain"
-                type="text"
-                autoComplete="off"
-                placeholder="acme.com"
-                value={domain}
-                onChange={(e) => setDomain(e.target.value)}
-                invalid={Boolean(fieldErrors.domain)}
-                disabled={isPending}
-                className="font-mono"
-              />
-              {fieldErrors.domain ? (
-                <p className="text-[12px] font-medium text-accent">
-                  {fieldErrors.domain}
-                </p>
-              ) : (
-                <p className="text-[12px] font-medium text-ink-secondary">
-                  Enter a valid domain without protocol or path (for example,
-                  mail.acme.com).
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-semibold text-ink-primary">
-                Provider
-              </span>
-              <div
-                role="radiogroup"
-                aria-label="Provider"
-                className="grid grid-cols-2 gap-1.5 rounded-full bg-nav-idle p-1"
-              >
-                {(
-                  [
-                    { value: "google", label: "Google Workspace" },
-                    { value: "microsoft", label: "Microsoft 365" },
-                  ] as const
-                ).map((option) => {
-                  const selected = provider === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      disabled={isPending}
-                      onClick={() => setProvider(option.value)}
-                      className={`cursor-pointer rounded-full px-4 py-2 text-[13px] font-semibold transition-all duration-150 ease-fluid ${
-                        selected
-                          ? "bg-surface-dark text-ink-inverted shadow-elevation-1"
-                          : "text-ink-secondary hover:text-ink-primary"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {fieldErrors.provider && (
-                <p className="text-[12px] font-medium text-accent">
-                  {fieldErrors.provider}
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="mailboxCount"
-                className="text-[13px] font-semibold text-ink-primary"
-              >
-                Mailbox count
-              </label>
-              <Input
-                id="mailboxCount"
-                name="mailboxCount"
-                type="number"
-                min={1}
-                max={50}
-                step={1}
-                value={mailboxCount}
-                onChange={(e) => setMailboxCount(e.target.value)}
-                invalid={Boolean(fieldErrors.mailboxCount)}
-                disabled={isPending}
-                className="tabular-nums"
-              />
-              {fieldErrors.mailboxCount ? (
-                <p className="text-[12px] font-medium text-accent">
-                  {fieldErrors.mailboxCount}
-                </p>
-              ) : (
-                <p className="text-[12px] font-medium text-ink-secondary">
-                  Choose between 1 and 50 mailboxes per order.
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Button type="submit" variant="primary" disabled={isPending}>
-                {isPending ? "Creating order..." : "Create order"}
-              </Button>
-              <Link
-                href="/orders"
-                className={buttonClassName({ variant: "secondary" })}
-              >
-                Cancel
-              </Link>
-            </div>
-          </form>
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]"
+    >
+      <Card>
+        <CardContent className="grid gap-6">
+          <FormError message={isPending ? null : formError} />
+          <InputField
+            id="domain"
+            label="Domain"
+            placeholder="example.com"
+            hint="Enter your domain without https:// or a path."
+            autoComplete="off"
+            autoCapitalize="none"
+            value={domain}
+            onChange={(e) => setDomain(e.target.value)}
+            error={fieldErrors.domain}
+            disabled={isPending}
+          />
+          <Field>
+            <span id="provider-label" className="font-medium">
+              Mailbox provider
+            </span>
+            <RadioGroup
+              aria-labelledby="provider-label"
+              value={provider}
+              disabled={isPending}
+              onValueChange={(value) => setProvider(value as Provider)}
+              className="sm:grid-cols-2"
+            >
+              {PROVIDERS.map((p) => (
+                <FieldLabel
+                  key={p}
+                  className="p-4 w-full gap-3 border border-input rounded-lg has-data-[state=checked]:bg-accent has-data-[state=checked]:border-ring"
+                >
+                  <RadioGroupItem value={p} />
+                  <ProviderLabel provider={p} />
+                </FieldLabel>
+              ))}
+            </RadioGroup>
+            <FieldError>{fieldErrors.provider}</FieldError>
+          </Field>
+          <InputField
+            id="mailboxCount"
+            label="Number of mailboxes"
+            type="number"
+            min={1}
+            max={50}
+            step={1}
+            hint="Choose 1 to 50 mailboxes per order."
+            value={mailboxCount}
+            onChange={(e) => setMailboxCount(e.target.value)}
+            error={fieldErrors.mailboxCount}
+            disabled={isPending}
+          />
         </CardContent>
       </Card>
-
-      <div className="flex flex-col gap-5">
-        <Card tone="dark">
-          <div className="flex flex-col gap-4">
-            <span className="text-[11px] font-semibold tracking-[0.01em] text-ink-muted">
-              Order summary
-            </span>
-            <div>
-              <p className="text-[24px] font-bold leading-[30px] tracking-[-0.03em] tabular-nums text-ink-inverted">
-                {displayCount} {displayCount === 1 ? "mailbox" : "mailboxes"}
-              </p>
-              <p className="mt-1 truncate font-mono text-[13px] text-white/75">
-                {previewDomain}
-              </p>
-            </div>
-            <div className="h-px bg-white/10" />
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-white/60">Provider</span>
-              <span className="font-semibold text-ink-inverted">
-                {provider === "google" ? "Google Workspace" : "Microsoft 365"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-[13px]">
-              <span className="text-white/60">Initial status</span>
-              <span className="font-semibold text-ink-inverted">Pending</span>
-            </div>
+      <Card className="gap-5">
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center gap-2">
+            <MailPlus className="size-5" />
+            Order summary
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-5">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 text-muted-foreground items-center [&>dd]:justify-self-end [&>dd]:font-medium [&>dd]:text-foreground">
+            <dt>Domain</dt>
+            <dd className="wrap-anywhere text-right">
+              {domain.trim().toLowerCase() || "—"}
+            </dd>
+            <dt>Provider</dt>
+            <dd>
+              <ProviderLabel provider={provider} />
+            </dd>
+            <dt>Mailboxes</dt>
+            <dd>
+              {Number.isInteger(count) && count > 0 && count <= 50
+                ? count
+                : "—"}
+            </dd>
+          </dl>
+          <Separator />
+          <p className="text-muted-foreground leading-relaxed">
+            Provisioning starts automatically. You can track each mailbox on the
+            order page.
+          </p>
+          <div className="grid gap-2">
+            <SubmitButton pending={isPending}>
+              {isPending ? "Creating order…" : "Create order"}
+            </SubmitButton>
+            <Button variant="ghost" asChild>
+              <Link href={backHref}>Cancel</Link>
+            </Button>
           </div>
-        </Card>
-
-        <Card>
-          <CardWell className="flex flex-col gap-2">
-            <p className="text-[13px] font-semibold text-ink-primary">
-              What happens next
-            </p>
-            <p className="text-[13px] font-medium leading-[18px] text-ink-secondary">
-              Your order enters the provisioning queue immediately. Each
-              mailbox is provisioned in the background and tracked on the order
-              detail page.
-            </p>
-          </CardWell>
-        </Card>
-      </div>
-    </div>
+        </CardContent>
+      </Card>
+    </form>
   );
 }

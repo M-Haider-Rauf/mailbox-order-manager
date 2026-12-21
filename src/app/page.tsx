@@ -20,7 +20,7 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-24 text-[13px] font-medium text-ink-secondary">
+        <div className="mx-auto flex max-w-6xl items-center justify-center px-4 py-24 text-[13px] font-medium text-muted-foreground">
           Loading workspace...
         </div>
       }

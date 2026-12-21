@@ -1,17 +1,22 @@
 "use client";
+import {
+  Sheet,
+  SheetTrigger,
+  SheetHeader,
+  SheetDescription,
+  SheetTitle,
+  SheetContent,
+} from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { UserPlus } from "lucide-react";
+import { toast } from "sonner";
+import { Field, FieldLabel, FieldError } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createUserAction } from "@/actions/user.actions";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { InputField, FormError, SubmitButton } from "@/components/form-fields";
 import type { UserRole } from "@/domain/types";
 
 interface CreateUserFieldErrors {
@@ -30,8 +35,9 @@ function extractFieldErrors(details: unknown): CreateUserFieldErrors {
     return {};
   }
 
-  const raw = (details as { fieldErrors?: Record<string, string[] | undefined> })
-    .fieldErrors;
+  const raw = (
+    details as { fieldErrors?: Record<string, string[] | undefined> }
+  ).fieldErrors;
   if (!raw) {
     return {};
   }
@@ -45,6 +51,28 @@ function extractFieldErrors(details: unknown): CreateUserFieldErrors {
 }
 
 export function CreateUserForm() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button size="lg">
+          <UserPlus />
+          Create user
+        </Button>
+      </SheetTrigger>
+      <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+        <SheetHeader>
+          <SheetTitle>Create user</SheetTitle>
+          <SheetDescription>
+            Set a temporary password and choose what this person can access.
+          </SheetDescription>
+        </SheetHeader>
+        <UserForm close={() => setOpen(false)} />
+      </SheetContent>
+    </Sheet>
+  );
+}
+function UserForm({ close }: { close: () => void }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -52,14 +80,13 @@ export function CreateUserForm() {
   const [role, setRole] = useState<UserRole>("customer");
   const [fieldErrors, setFieldErrors] = useState<CreateUserFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
   const [isPending, startTransition] = useTransition();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFieldErrors({});
     setFormError(null);
-    setSuccessMessage(null);
 
     startTransition(async () => {
       const result = await createUserAction({
@@ -84,164 +111,71 @@ export function CreateUserForm() {
       setEmail("");
       setPassword("");
       setRole("customer");
-      setSuccessMessage(`Created ${result.data.role} account for ${result.data.email}.`);
+      close();
+      toast.success(
+        `Created ${result.data.role} account for ${result.data.email}.`,
+      );
       router.refresh();
     });
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create user account</CardTitle>
-        <CardDescription>
-          Provision a new customer or admin account with email and password sign-in.
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent>
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-[12px] border border-accent/20 bg-accent-soft px-3.5 py-2.5 text-[13px] font-medium text-accent-hover"
+    <form onSubmit={handleSubmit} noValidate className="grid gap-5 px-4 pb-6">
+      <FormError message={isPending ? null : formError} />
+      <InputField
+        id="new-user-name"
+        label="Full name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        error={fieldErrors.name}
+        disabled={isPending}
+      />
+      <InputField
+        id="new-user-email"
+        label="Email address"
+        type="email"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        error={fieldErrors.email}
+        disabled={isPending}
+      />
+      <InputField
+        id="new-user-password"
+        label="Temporary password"
+        type="password"
+        autoComplete="new-password"
+        hint="Use 8 to 128 characters."
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        error={fieldErrors.password}
+        disabled={isPending}
+      />
+      <Field>
+        <span className="font-medium" id="role-label">
+          Role
+        </span>
+        <RadioGroup
+          aria-labelledby="role-label"
+          value={role}
+          disabled={isPending}
+          onValueChange={(v) => setRole(v as UserRole)}
+          className="grid-cols-2"
+        >
+          {(["customer", "admin"] as const).map((r) => (
+            <FieldLabel
+              key={r}
+              className="capitalize p-3 w-full border rounded-md has-data-[state=checked]:bg-accent"
             >
-              {formError}
-            </div>
-          )}
-
-          {successMessage && (
-            <div
-              role="status"
-              className="rounded-[12px] border border-status-success/25 bg-status-success-soft px-3.5 py-2.5 text-[13px] font-medium text-[#047857]"
-            >
-              {successMessage}
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="new-user-name"
-                className="text-[13px] font-semibold text-ink-primary"
-              >
-                Full name
-              </label>
-              <Input
-                id="new-user-name"
-                name="name"
-                type="text"
-                placeholder="Jane Doe"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                invalid={Boolean(fieldErrors.name)}
-                disabled={isPending}
-              />
-              {fieldErrors.name && (
-                <p className="text-[12px] font-medium text-accent">
-                  {fieldErrors.name}
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="new-user-email"
-                className="text-[13px] font-semibold text-ink-primary"
-              >
-                Email address
-              </label>
-              <Input
-                id="new-user-email"
-                name="email"
-                type="email"
-                placeholder="jane@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                invalid={Boolean(fieldErrors.email)}
-                disabled={isPending}
-              />
-              {fieldErrors.email && (
-                <p className="text-[12px] font-medium text-accent">
-                  {fieldErrors.email}
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="new-user-password"
-                className="text-[13px] font-semibold text-ink-primary"
-              >
-                Temporary password
-              </label>
-              <Input
-                id="new-user-password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                placeholder="At least 8 characters"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                invalid={Boolean(fieldErrors.password)}
-                disabled={isPending}
-              />
-              {fieldErrors.password && (
-                <p className="text-[12px] font-medium text-accent">
-                  {fieldErrors.password}
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-semibold text-ink-primary">
-                Role
-              </span>
-              <div
-                role="radiogroup"
-                aria-label="User role"
-                className="grid h-[46px] grid-cols-2 gap-1 rounded-full bg-nav-idle p-1"
-              >
-                {(
-                  [
-                    { value: "customer", label: "Customer" },
-                    { value: "admin", label: "Admin" },
-                  ] as const
-                ).map((option) => {
-                  const selected = role === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      disabled={isPending}
-                      onClick={() => setRole(option.value)}
-                      className={`cursor-pointer rounded-full px-3 text-[13px] font-semibold transition-all duration-150 ease-fluid ${
-                        selected
-                          ? "bg-surface-dark text-ink-inverted shadow-elevation-1"
-                          : "text-ink-secondary hover:text-ink-primary"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-              {fieldErrors.role && (
-                <p className="text-[12px] font-medium text-accent">
-                  {fieldErrors.role}
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="pt-1">
-            <Button type="submit" variant="primary" pill disabled={isPending}>
-              {isPending ? "Creating account..." : "Create account"}
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+              <RadioGroupItem value={r} />
+              {r}
+            </FieldLabel>
+          ))}
+        </RadioGroup>
+        <FieldError>{fieldErrors.role}</FieldError>
+      </Field>
+      <SubmitButton pending={isPending}>
+        {isPending ? "Creating…" : "Create account"}
+      </SubmitButton>
+    </form>
   );
 }

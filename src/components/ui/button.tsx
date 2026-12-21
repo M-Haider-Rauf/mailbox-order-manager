@@ -1,71 +1,64 @@
-import type { ButtonHTMLAttributes } from "react";
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "@/lib/utils";
+import { Slot } from "radix-ui";
 
-export type ButtonVariant = "primary" | "secondary" | "dark" | "danger" | "ghost";
-export type ButtonSize = "sm" | "md";
+const buttonVariants = cva(
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  {
+    variants: {
+      variant: {
+        default:
+          "bg-primary text-primary-foreground hover:bg-primary-hover font-semibold shadow-xs",
+        destructive:
+          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
+        outline:
+          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+        secondary:
+          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        ghost:
+          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+        link: "text-foreground underline-offset-4 hover:underline",
+      },
+      size: {
+        default: "h-9 px-4 py-2 has-[>svg]:px-3",
+        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
+        lg: "h-10 rounded-md px-6 has-[>svg]:px-4",
+        icon: "size-9",
+        "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
+        "icon-sm": "size-8",
+        "icon-lg": "size-10",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  },
+);
 
-interface ButtonStyleOptions {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  pill?: boolean;
-  className?: string;
-}
-
-const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    "bg-accent text-ink-inverted hover:bg-accent-hover hover:shadow-accent-glow hover:-translate-y-px active:translate-y-0",
-  secondary:
-    "bg-surface text-ink-primary border border-border-hairline shadow-elevation-1 hover:bg-surface-alt hover:-translate-y-px active:translate-y-0",
-  dark: "bg-surface-dark text-ink-inverted hover:bg-surface-dark/90 hover:-translate-y-px active:translate-y-0",
-  danger:
-    "bg-accent-soft text-accent border border-accent/15 hover:bg-accent hover:text-ink-inverted hover:shadow-accent-glow hover:-translate-y-px active:translate-y-0",
-  ghost:
-    "bg-transparent text-ink-secondary hover:bg-black/[0.03] hover:text-ink-primary",
-};
-
-const sizeClasses: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-[12px] font-semibold gap-1.5",
-  md: "h-10 px-4 text-[13px] font-semibold gap-2",
-};
-
-export function buttonClassName({
-  variant = "primary",
-  size = "md",
-  pill = false,
-  className = "",
-}: ButtonStyleOptions = {}): string {
-  return [
-    "inline-flex items-center justify-center whitespace-nowrap select-none cursor-pointer",
-    "transition-all duration-150 ease-fluid",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-primary",
-    "disabled:pointer-events-none disabled:opacity-50",
-    pill ? "rounded-full" : "rounded-[10px]",
-    variantClasses[variant],
-    sizeClasses[size],
-    className,
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  pill?: boolean;
-}
-
-export function Button({
-  variant = "primary",
-  size = "md",
-  pill = false,
-  type = "button",
+function Button({
   className,
+  variant = "default",
+  size = "default",
+  asChild = false,
   ...props
-}: ButtonProps) {
+}: React.ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean;
+  }) {
+  const Comp = asChild ? Slot.Root : "button";
+
   return (
-    <button
-      type={type}
-      className={buttonClassName({ variant, size, pill, className })}
+    <Comp
+      data-slot="button"
+      data-variant={variant}
+      data-size={size}
+      className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
   );
 }
+
+export { Button, buttonVariants };

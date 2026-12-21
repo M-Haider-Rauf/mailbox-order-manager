@@ -1,31 +1,32 @@
 "use client";
-
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { LogOut } from "lucide-react";
+import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 export function LogoutButton() {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-
-  function handleLogout() {
-    startTransition(async () => {
-      await authClient.signOut();
-      router.push("/login");
-      router.refresh();
-    });
-  }
-
+  const [pending, start] = useTransition();
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      pill
-      disabled={isPending}
-      onClick={handleLogout}
+    <DropdownMenuItem
+      disabled={pending}
+      onSelect={(event) => {
+        event.preventDefault();
+        start(async () => {
+          const { error } = await authClient.signOut();
+          if (error) {
+            toast.error("Could not sign out. Try again.");
+            return;
+          }
+          router.replace("/login");
+          router.refresh();
+        });
+      }}
     >
-      {isPending ? "Signing out..." : "Sign out"}
-    </Button>
+      <LogOut />
+      {pending ? "Signing out…" : "Sign out"}
+    </DropdownMenuItem>
   );
 }

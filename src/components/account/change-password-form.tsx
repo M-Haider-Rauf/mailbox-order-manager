@@ -1,16 +1,9 @@
 "use client";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
 import { useState, useTransition, type FormEvent } from "react";
 import { changeOwnPasswordAction } from "@/actions/user.actions";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { InputField, FormError, SubmitButton } from "@/components/form-fields";
 
 interface PasswordFieldErrors {
   currentPassword?: string;
@@ -27,8 +20,9 @@ function extractFieldErrors(details: unknown): PasswordFieldErrors {
     return {};
   }
 
-  const raw = (details as { fieldErrors?: Record<string, string[] | undefined> })
-    .fieldErrors;
+  const raw = (
+    details as { fieldErrors?: Record<string, string[] | undefined> }
+  ).fieldErrors;
   if (!raw) {
     return {};
   }
@@ -85,111 +79,54 @@ export function ChangePasswordForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Change password</CardTitle>
-        <CardDescription>
-          Enter your current password to set a new password for your account.
-        </CardDescription>
+        <CardTitle className="text-lg">Change password</CardTitle>
       </CardHeader>
-
       <CardContent>
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-[12px] border border-accent/20 bg-accent-soft px-3.5 py-2.5 text-[13px] font-medium text-accent-hover"
-            >
-              {formError}
-            </div>
-          )}
-
+        <form onSubmit={handleSubmit} noValidate className="grid gap-5">
+          <FormError message={isPending ? null : formError} />
           {successMessage && (
-            <div
+            <p
               role="status"
-              className="rounded-[12px] border border-status-success/25 bg-status-success-soft px-3.5 py-2.5 text-[13px] font-medium text-[#047857]"
+              className="rounded-md bg-emerald-50 text-emerald-800 p-3"
             >
               {successMessage}
-            </div>
+            </p>
           )}
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="currentPassword"
-              className="text-[13px] font-semibold text-ink-primary"
-            >
-              Current password
-            </label>
-            <Input
-              id="currentPassword"
-              name="currentPassword"
-              type="password"
-              autoComplete="current-password"
-              placeholder="Enter current password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              invalid={Boolean(fieldErrors.currentPassword)}
-              disabled={isPending}
-            />
-            {fieldErrors.currentPassword && (
-              <p className="text-[12px] font-medium text-accent">
-                {fieldErrors.currentPassword}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="newPassword"
-              className="text-[13px] font-semibold text-ink-primary"
-            >
-              New password
-            </label>
-            <Input
-              id="newPassword"
-              name="newPassword"
-              type="password"
-              autoComplete="new-password"
-              placeholder="At least 8 characters"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              invalid={Boolean(fieldErrors.newPassword)}
-              disabled={isPending}
-            />
-            {fieldErrors.newPassword && (
-              <p className="text-[12px] font-medium text-accent">
-                {fieldErrors.newPassword}
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="confirmPassword"
-              className="text-[13px] font-semibold text-ink-primary"
-            >
-              Confirm new password
-            </label>
-            <Input
-              id="confirmPassword"
-              name="confirmPassword"
-              type="password"
-              autoComplete="new-password"
-              placeholder="Re-enter new password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              invalid={Boolean(fieldErrors.confirmPassword)}
-              disabled={isPending}
-            />
-            {fieldErrors.confirmPassword && (
-              <p className="text-[12px] font-medium text-accent">
-                {fieldErrors.confirmPassword}
-              </p>
-            )}
-          </div>
-
-          <div className="pt-1">
-            <Button type="submit" variant="primary" disabled={isPending}>
-              {isPending ? "Updating password..." : "Update password"}
-            </Button>
+          <InputField
+            id="currentPassword"
+            label="Current password"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            error={fieldErrors.currentPassword}
+            disabled={isPending}
+          />
+          <InputField
+            id="newPassword"
+            label="New password"
+            type="password"
+            autoComplete="new-password"
+            hint="Use 8 to 128 characters."
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            error={fieldErrors.newPassword}
+            disabled={isPending}
+          />
+          <InputField
+            id="confirmPassword"
+            label="Confirm new password"
+            type="password"
+            autoComplete="new-password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            error={fieldErrors.confirmPassword}
+            disabled={isPending}
+          />
+          <div>
+            <SubmitButton pending={isPending}>
+              {isPending ? "Updating…" : "Update password"}
+            </SubmitButton>
           </div>
         </form>
       </CardContent>

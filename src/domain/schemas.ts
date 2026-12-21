@@ -42,6 +42,7 @@ export const createOrderSchema = z.object({
 });
 
 export const listOrdersQuerySchema = z.object({
+  q: z.preprocess(emptyStringToUndefined, z.string().trim().max(253).optional()),
   status: z.preprocess(
     emptyStringToUndefined,
     z.enum(ORDER_STATUSES).optional(),

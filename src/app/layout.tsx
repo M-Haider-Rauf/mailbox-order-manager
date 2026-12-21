@@ -1,35 +1,25 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Navbar } from "@/components/layout/navbar";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import "./globals.css";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: "--font-plus-jakarta-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const jetBrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
 
 export const metadata: Metadata = {
   title: "Mailbox Order Manager",
-  description:
-    "Internal tool for managing pre-warmed Google and Microsoft mailbox orders",
+  description: "Manage Google Workspace and Microsoft 365 mailbox orders",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${plusJakartaSans.variable} ${jetBrainsMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-canvas text-ink-primary">
-        <Navbar />
-        <main className="flex-1">{children}</main>
+    <html lang="en">
+      <body className="min-h-dvh flex flex-col">
+        <TooltipProvider delayDuration={350}>
+          <Navbar />
+          <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-8 sm:py-9">
+            {children}
+          </main>
+          <Toaster />
+        </TooltipProvider>
       </body>
     </html>
   );

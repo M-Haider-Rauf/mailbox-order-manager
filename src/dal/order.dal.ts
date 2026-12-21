@@ -15,6 +15,7 @@ export async function getCustomerOrders(
 
   return OrderRepository.findPaginated({
     userId: session.user.id,
+    q: filters.q,
     status: filters.status,
     provider: filters.provider,
     page: filters.page,
@@ -29,6 +30,7 @@ export async function getAdminOrders(
   const filters = listOrdersQuerySchema.parse(rawFilters ?? {});
 
   return OrderRepository.findPaginated({
+    q: filters.q,
     status: filters.status,
     provider: filters.provider,
     page: filters.page,

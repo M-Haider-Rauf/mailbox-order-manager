@@ -2,14 +2,7 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { InputField, FormError, SubmitButton } from "@/components/form-fields";
 import { loginSchema } from "@/domain/schemas";
 import type { UserRole } from "@/domain/types";
 import { authClient } from "@/lib/auth-client";
@@ -54,102 +47,47 @@ export function LoginForm() {
 
       if (result.error) {
         setFormError(
-          result.error.message || "Invalid email or password. Please try again.",
+          result.error.message ||
+            "Invalid email or password. Please try again.",
         );
         return;
       }
 
       const role = (result.data?.user as { role?: UserRole } | undefined)?.role;
-      router.push(role === "admin" ? "/admin/orders" : "/orders");
+      setPassword("");
+      router.replace(role === "admin" ? "/admin/orders" : "/orders");
       router.refresh();
     });
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-5">
-      <Card>
-        <CardHeader>
-          <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.02em] text-ink-primary">
-            Sign in
-          </h1>
-          <CardDescription>
-            Sign in with your account to place or manage pre-warmed mailbox
-            orders.
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent>
-          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-            {formError && (
-              <div
-                role="alert"
-                className="rounded-[12px] border border-accent/20 bg-accent-soft px-3.5 py-2.5 text-[13px] font-medium text-accent-hover"
-              >
-                {formError}
-              </div>
-            )}
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="email"
-                className="text-[13px] font-semibold text-ink-primary"
-              >
-                Email address
-              </label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                invalid={Boolean(fieldErrors.email)}
-                disabled={isPending}
-              />
-              {fieldErrors.email && (
-                <p className="text-[12px] font-medium text-accent">
-                  {fieldErrors.email}
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="password"
-                className="text-[13px] font-semibold text-ink-primary"
-              >
-                Password
-              </label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                invalid={Boolean(fieldErrors.password)}
-                disabled={isPending}
-              />
-              {fieldErrors.password && (
-                <p className="text-[12px] font-medium text-accent">
-                  {fieldErrors.password}
-                </p>
-              )}
-            </div>
-
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={isPending}
-              className="mt-1 w-full"
-            >
-              {isPending ? "Signing in..." : "Sign in"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <form onSubmit={handleSubmit} noValidate className="grid gap-5">
+      <FormError message={isPending ? null : formError} />
+      <InputField
+        id="email"
+        label="Email address"
+        type="email"
+        autoComplete="email"
+        value={email}
+        placeholder="you@example.com"
+        onChange={(e) => setEmail(e.target.value)}
+        error={fieldErrors.email}
+        disabled={isPending}
+      />
+      <InputField
+        id="password"
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        placeholder="Enter your password"
+        onChange={(e) => setPassword(e.target.value)}
+        error={fieldErrors.password}
+        disabled={isPending}
+      />
+      <SubmitButton pending={isPending}>
+        {isPending ? "Signing in…" : "Sign in"}
+      </SubmitButton>
+    </form>
   );
 }

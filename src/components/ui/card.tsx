@@ -1,73 +1,91 @@
-import type { HTMLAttributes } from "react";
+import * as React from "react";
+import { cn } from "@/lib/utils";
 
-export interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  tone?: "light" | "dark";
-}
-
-export function Card({
-  tone = "light",
-  className = "",
-  ...props
-}: CardProps) {
-  const toneStyles =
-    tone === "dark"
-      ? "bg-surface-dark text-ink-inverted border border-white/10 shadow-elevation-2"
-      : "bg-surface text-ink-primary border border-[#111315]/[0.04] shadow-elevation-1";
-
+function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={`rounded-[24px] p-5 sm:p-6 ${toneStyles} ${className}`}
+      data-slot="card"
+      className={cn(
+        "flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export function CardWell({
-  className = "",
-  ...props
-}: HTMLAttributes<HTMLDivElement>) {
+function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
-      className={`rounded-[16px] bg-surface-alt border border-border-hairline/70 p-4 ${className}`}
+      data-slot="card-header"
+      className={cn(
+        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 px-6 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-6",
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export function CardHeader({
-  className = "",
-  ...props
-}: HTMLAttributes<HTMLDivElement>) {
-  return <div className={`mb-4 flex flex-col gap-1 ${className}`} {...props} />;
-}
-
-export function CardTitle({
-  className = "",
-  ...props
-}: HTMLAttributes<HTMLHeadingElement>) {
+function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <h2
-      className={`text-[16px] font-semibold leading-[22px] tracking-[-0.01em] ${className}`}
+    <div
+      data-slot="card-title"
+      className={cn("leading-none font-semibold", className)}
       {...props}
     />
   );
 }
 
-export function CardDescription({
-  className = "",
-  ...props
-}: HTMLAttributes<HTMLParagraphElement>) {
+function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <p
-      className={`text-[13px] font-medium leading-[18px] text-ink-secondary ${className}`}
+    <div
+      data-slot="card-description"
+      className={cn("text-sm text-muted-foreground", className)}
       {...props}
     />
   );
 }
 
-export function CardContent({
-  className = "",
-  ...props
-}: HTMLAttributes<HTMLDivElement>) {
-  return <div className={className} {...props} />;
+function CardAction({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-action"
+      className={cn(
+        "col-start-2 row-span-2 row-start-1 self-start justify-self-end",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
+
+function CardContent({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-content"
+      className={cn("px-6", className)}
+      {...props}
+    />
+  );
+}
+
+function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="card-footer"
+      className={cn("flex items-center px-6 [.border-t]:pt-6", className)}
+      {...props}
+    />
+  );
+}
+
+export {
+  Card,
+  CardHeader,
+  CardFooter,
+  CardTitle,
+  CardAction,
+  CardDescription,
+  CardContent,
+};

@@ -1,36 +1,33 @@
 import { Suspense } from "react";
-import Link from "next/link";
-import { CreateOrderForm } from "@/components/orders/create-order-form";
 import { requireAuth } from "@/dal/auth.dal";
+import { WorkspaceSkeleton, Trail } from "@/components/layout/workspace";
+import { orderReturnHref, type OrderSearchParams } from "@/lib/order-links";
+import { CreateOrderForm } from "@/components/orders/create-order-form";
 
-async function NewOrderGate() {
-  await requireAuth({ redirectTo: "/login" });
-
+async function NewOrder({
+  searchParams,
+}: {
+  searchParams: Promise<OrderSearchParams>;
+}) {
+  const session = await requireAuth({ redirectTo: "/login" });
+  const back = orderReturnHref(
+    await searchParams,
+    session.user.role === "admin",
+  );
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <Link
-          href="/orders"
-          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-secondary transition-colors duration-150 ease-fluid hover:text-ink-primary"
-        >
-          Back to orders
-        </Link>
-      </div>
-      <CreateOrderForm />
+    <div className="w-full max-w-5xl mx-auto space-y-6">
+      <Trail {...back} current="New order" />
+      <h1>New mailbox order</h1>
+      <CreateOrderForm backHref={back.href} context={back.context} />
     </div>
   );
 }
-
-export default function NewOrderPage() {
+export default function NewOrderPage(props: {
+  searchParams: Promise<OrderSearchParams>;
+}) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <Suspense
-        fallback={
-          <div className="h-96 rounded-[24px] bg-surface p-6 shadow-elevation-1" />
-        }
-      >
-        <NewOrderGate />
-      </Suspense>
-    </div>
+    <Suspense fallback={<WorkspaceSkeleton />}>
+      <NewOrder {...props} />
+    </Suspense>
   );
 }

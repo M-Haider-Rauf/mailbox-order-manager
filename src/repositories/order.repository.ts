@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
 import { mailboxes, orderAuditLogs, orders, user } from "@/db/schema";
 import type {
@@ -61,6 +61,7 @@ export interface OrderDetailRecord extends OrderRecord {
 }
 
 export interface PaginatedOrdersParams {
+  q?: string;
   userId?: string;
   status?: OrderStatus;
   provider?: Provider;
@@ -238,6 +239,9 @@ export const OrderRepository = {
     if (params.userId) {
       conditions.push(eq(orders.userId, params.userId));
     }
+    if (params.q) {
+      conditions.push(sql`strpos(lower(${orders.domain}), lower(${params.q})) > 0`);
+    }
     if (params.status) {
       conditions.push(eq(orders.status, params.status));
     }
@@ -268,7 +272,7 @@ export const OrderRepository = {
         .from(orders)
         .innerJoin(user, eq(orders.userId, user.id))
         .where(whereClause)
-        .orderBy(desc(orders.createdAt))
+        .orderBy(desc(orders.createdAt), desc(orders.id))
         .limit(params.limit)
         .offset(offset),
     ]);

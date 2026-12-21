@@ -4,10 +4,12 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { retryOrderAction } from "@/actions/order.actions";
 import { Button } from "@/components/ui/button";
+import { RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 
 interface RetryOrderButtonProps {
   orderId: string;
-  size?: "sm" | "md";
+  size?: "sm" | "default";
 }
 
 export function RetryOrderButton({
@@ -26,6 +28,7 @@ export function RetryOrderButton({
         setError(result.error.message);
         return;
       }
+      toast.success("Order queued for retry");
       router.refresh();
     });
   }
@@ -33,16 +36,16 @@ export function RetryOrderButton({
   return (
     <div className="inline-flex flex-col items-end gap-1">
       <Button
-        variant="danger"
+        variant="outline"
         size={size}
-        pill
         disabled={isPending}
         onClick={handleRetry}
       >
-        {isPending ? "Retrying..." : "Retry order"}
+        <RotateCcw />
+        {isPending ? "Retrying…" : "Retry order"}
       </Button>
       {error && (
-        <span role="alert" className="text-[11px] font-medium text-accent">
+        <span role="alert" className="text-[11px] font-medium text-destructive">
           {error}
         </span>
       )}
