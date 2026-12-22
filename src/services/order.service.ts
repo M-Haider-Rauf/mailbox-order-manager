@@ -26,6 +26,21 @@ function isPgUniqueViolation(error: unknown): boolean {
   return false;
 }
 
+function assertIdempotentPayloadMatches(
+  existing: OrderRecord,
+  parsed: { domain: string; provider: string; mailboxCount: number },
+): void {
+  if (
+    existing.domain !== parsed.domain ||
+    existing.provider !== parsed.provider ||
+    existing.mailboxCount !== parsed.mailboxCount
+  ) {
+    throw new ConflictError(
+      "Idempotency key was already used with different order parameters",
+    );
+  }
+}
+
 export const OrderService = {
   async createOrder(
     actor: Pick<OrderServiceActor, "id">,
@@ -38,6 +53,7 @@ export const OrderService = {
       actor.id,
     );
     if (existing) {
+      assertIdempotentPayloadMatches(existing, parsed);
       return existing;
     }
 
@@ -56,6 +72,7 @@ export const OrderService = {
           actor.id,
         );
         if (raced) {
+          assertIdempotentPayloadMatches(raced, parsed);
           return raced;
         }
         throw new ConflictError("Idempotency key is already in use");

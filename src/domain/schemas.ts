@@ -16,7 +16,10 @@ export const loginSchema = z.object({
     .trim()
     .toLowerCase()
     .pipe(z.email("Please enter a valid email address")),
-  password: z.string().min(1, "Password is required"),
+  password: z
+    .string()
+    .min(1, "Password is required")
+    .max(128, "Password must be at most 128 characters"),
 });
 
 export const createOrderSchema = z.object({
@@ -53,11 +56,31 @@ export const listOrdersQuerySchema = z.object({
   ),
   page: z.preprocess(
     emptyStringToUndefined,
-    z.coerce.number().int().min(1).default(1),
+    z.coerce.number().int().min(1).max(10_000).default(1),
   ),
   limit: z.preprocess(
     emptyStringToUndefined,
     z.coerce.number().int().min(1).max(50).default(10),
+  ),
+});
+
+export const listUsersQuerySchema = z.object({
+  q: z.preprocess(emptyStringToUndefined, z.string().trim().max(253).optional()),
+  role: z.preprocess(
+    emptyStringToUndefined,
+    z.enum(USER_ROLES).optional(),
+  ),
+  status: z.preprocess(
+    emptyStringToUndefined,
+    z.enum(["active", "disabled"]).optional(),
+  ),
+  page: z.preprocess(
+    emptyStringToUndefined,
+    z.coerce.number().int().min(1).max(10_000).default(1),
+  ),
+  limit: z.preprocess(
+    emptyStringToUndefined,
+    z.coerce.number().int().min(1).max(50).default(20),
   ),
 });
 
@@ -66,7 +89,8 @@ export const orderIdSchema = z.uuid("Order ID must be a valid UUID");
 export const passwordSchema = z
   .string()
   .min(8, "Password must be at least 8 characters")
-  .max(128, "Password must be at most 128 characters");
+  .max(128, "Password must be at most 128 characters")
+  .refine((value) => value.trim().length > 0, "Password cannot be blank");
 
 export const createUserSchema = z.object({
   name: z
@@ -89,9 +113,15 @@ export const createUserSchema = z.object({
 
 export const changeOwnPasswordSchema = z
   .object({
-    currentPassword: z.string().min(1, "Current password is required"),
+    currentPassword: z
+      .string()
+      .min(1, "Current password is required")
+      .max(128, "Password must be at most 128 characters"),
     newPassword: passwordSchema,
-    confirmPassword: z.string().min(1, "Please confirm your new password"),
+    confirmPassword: z
+      .string()
+      .min(1, "Please confirm your new password")
+      .max(128, "Password must be at most 128 characters"),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     path: ["confirmPassword"],
@@ -116,6 +146,7 @@ export const setUserDisabledSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>;
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export type ListOrdersQuery = z.infer<typeof listOrdersQuerySchema>;
+export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type ChangeOwnPasswordInput = z.infer<typeof changeOwnPasswordSchema>;
 export type AdminSetUserPasswordInput = z.infer<

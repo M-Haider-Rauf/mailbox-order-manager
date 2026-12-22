@@ -8,7 +8,15 @@ export async function GET(
   try {
     const { id } = await context.params;
     const order = await getOrderDetail(id);
-    return Response.json({ data: order });
+    return Response.json(
+      { data: order },
+      {
+        headers: {
+          "Cache-Control": "no-store, private",
+          Vary: "Cookie",
+        },
+      },
+    );
   } catch (error) {
     return handleApiError(error);
   }

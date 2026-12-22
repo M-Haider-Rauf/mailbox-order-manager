@@ -1,8 +1,15 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Ellipsis, KeyRound, UserRoundCheck, UserRoundX } from "lucide-react";
+import {
+  Ellipsis,
+  KeyRound,
+  UserRound,
+  UserRoundCheck,
+  UserRoundX,
+} from "lucide-react";
 import {
   adminSetUserPasswordAction,
   setUserDisabledAction,
@@ -105,18 +112,27 @@ export function UserRowActions({
             if (dialog) e.preventDefault();
           }}
         >
-          <DropdownMenuItem onSelect={() => setDialog("reset")}>
-            <KeyRound />
-            Reset password
-          </DropdownMenuItem>
-          {!isCurrentUser && (
-            <DropdownMenuItem
-              variant={disabled ? "default" : "destructive"}
-              onSelect={() => setDialog("toggle")}
-            >
-              {disabled ? <UserRoundCheck /> : <UserRoundX />}
-              {toggle}
+          {isCurrentUser ? (
+            <DropdownMenuItem asChild>
+              <Link href="/account">
+                <UserRound />
+                Account settings
+              </Link>
             </DropdownMenuItem>
+          ) : (
+            <>
+              <DropdownMenuItem onSelect={() => setDialog("reset")}>
+                <KeyRound />
+                Reset password
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant={disabled ? "default" : "destructive"}
+                onSelect={() => setDialog("toggle")}
+              >
+                {disabled ? <UserRoundCheck /> : <UserRoundX />}
+                {toggle}
+              </DropdownMenuItem>
+            </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

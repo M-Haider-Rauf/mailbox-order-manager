@@ -6,6 +6,13 @@ import { account, user, type UserRole } from "./schema";
 
 loadEnvConfig(process.cwd());
 
+if (process.env.NODE_ENV === "production") {
+  console.error(
+    "[seed] Refusing to run development seed script with hardcoded credentials when NODE_ENV=production.",
+  );
+  process.exit(1);
+}
+
 interface SeedUser {
   name: string;
   email: string;

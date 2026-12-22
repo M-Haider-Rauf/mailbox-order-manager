@@ -63,7 +63,8 @@ export async function getOrderDetail(
   }
 
   // Both the detail page and the status API consume this record. Free-text
-  // audit reasons can retain diagnostics even after an order is retried.
+  // audit reasons can retain diagnostics even after an order is retried, and
+  // admin actor identities must not be exposed to customers.
   return {
     ...order,
     errorMessage: null,
@@ -71,6 +72,16 @@ export async function getOrderDetail(
       ...mailbox,
       errorMessage: null,
     })),
-    auditLogs: order.auditLogs.map((entry) => ({ ...entry, reason: null })),
+    auditLogs: order.auditLogs.map((entry) => {
+      const isOtherUser =
+        entry.actorType === "user" && entry.actorId !== session.user.id;
+      return {
+        ...entry,
+        reason: null,
+        ...(isOtherUser
+          ? { actorId: null, actorEmail: null, actorName: "Administrator" }
+          : {}),
+      };
+    }),
   };
 }

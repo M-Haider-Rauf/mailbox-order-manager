@@ -9,6 +9,15 @@ import {
 import { WorkerRepository } from "@/repositories/worker.repository";
 
 const PROVISIONING_BATCH_SIZE = 5;
+const MAX_STORED_ERROR_LENGTH = 500;
+
+function sanitizeStoredError(raw: string): string {
+  const cleaned = raw.replace(/[\r\n\t]+/g, " ").trim();
+  if (cleaned.length <= MAX_STORED_ERROR_LENGTH) {
+    return cleaned;
+  }
+  return cleaned.slice(0, MAX_STORED_ERROR_LENGTH - 1) + "…";
+}
 
 function extractMailboxIndex(
   emailAddress: string,
@@ -62,10 +71,11 @@ export async function processOrder(
             );
           } catch (error) {
             failedCount += 1;
-            const message =
+            const message = sanitizeStoredError(
               error instanceof Error
                 ? error.message
-                : "Unknown provider provisioning error";
+                : "Unknown provider provisioning error",
+            );
             failureReasons.push(`${mailbox.emailAddress}: ${message}`);
             await WorkerRepository.markMailboxFailed(mailbox.id, message);
           }
@@ -87,7 +97,9 @@ export async function processOrder(
       );
     }
 
-    const summary = `${failedCount} of ${order.mailboxCount} mailbox(es) failed to provision. First error: ${failureReasons[0] ?? "Provider error"}`;
+    const summary = sanitizeStoredError(
+      `${failedCount} of ${order.mailboxCount} mailbox(es) failed to provision. First error: ${failureReasons[0] ?? "Provider error"}`,
+    );
     assertValidTransition("PROVISIONING", "FAILED", "worker");
     return OrderRepository.transitionStatus(
       order.id,
@@ -100,8 +112,6 @@ export async function processOrder(
       },
     );
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Unexpected worker error";
     console.error(
       `[worker] Unexpected failure processing order ${order.id}:`,
       error,
@@ -114,7 +124,7 @@ export async function processOrder(
       { id: null, type: "worker" },
       {
         reason: "Unexpected worker exception",
-        errorMessage: message,
+        errorMessage: "Unexpected provisioning error; check worker logs",
       },
     );
   }

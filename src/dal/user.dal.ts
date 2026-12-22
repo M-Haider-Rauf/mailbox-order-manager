@@ -1,14 +1,24 @@
 import { requireAdmin, requireAuth } from "@/dal/auth.dal";
+import { listUsersQuerySchema } from "@/domain/schemas";
 import { NotFoundError } from "@/lib/errors";
 import {
   UserRepository,
-  type AdminUserListItem,
+  type PaginatedUsersResult,
   type UserRecord,
 } from "@/repositories/user.repository";
 
-export async function getAdminUsers(): Promise<AdminUserListItem[]> {
+export async function getAdminUsers(
+  rawFilters?: Record<string, unknown>,
+): Promise<PaginatedUsersResult> {
   await requireAdmin();
-  return UserRepository.findAllWithOrderCounts();
+  const filters = listUsersQuerySchema.parse(rawFilters ?? {});
+  return UserRepository.findPaginatedWithOrderCounts({
+    q: filters.q,
+    role: filters.role,
+    status: filters.status,
+    page: filters.page,
+    limit: filters.limit,
+  });
 }
 
 export async function getCurrentAccount(): Promise<UserRecord> {

@@ -1,9 +1,11 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -33,6 +35,17 @@ export const mailboxStatusEnum = pgEnum("mailbox_status", [
 ]);
 
 export const actorTypeEnum = pgEnum("actor_type", ["user", "worker"]);
+
+export const securityAuditActionEnum = pgEnum("security_audit_action", [
+  "auth.sign_in",
+  "auth.sign_in_blocked_disabled",
+  "auth.session_revoked",
+  "user.created",
+  "user.password_changed",
+  "user.password_reset_by_admin",
+  "user.disabled",
+  "user.enabled",
+]);
 
 // ---------------------------------------------------------------------------
 // Better Auth Tables
@@ -205,6 +218,49 @@ export const orderAuditLogs = pgTable(
 );
 
 // ---------------------------------------------------------------------------
+// Security & Rate Limiting Tables
+// ---------------------------------------------------------------------------
+
+export const rateLimit = pgTable(
+  "rate_limit",
+  {
+    key: text("key").primaryKey(),
+    count: integer("count").notNull(),
+    windowStartMs: bigint("window_start_ms", { mode: "number" }).notNull(),
+    expiresAtMs: bigint("expires_at_ms", { mode: "number" }).notNull(),
+  },
+  (table) => [index("rate_limit_expires_at_idx").on(table.expiresAtMs)],
+);
+
+export const securityAuditLogs = pgTable(
+  "security_audit_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    action: securityAuditActionEnum("action").notNull(),
+    actorId: text("actor_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    targetUserId: text("target_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    ipAddress: text("ip_address"),
+    userAgent: text("user_agent"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("security_audit_logs_action_created_idx").on(
+      table.action,
+      table.createdAt,
+    ),
+    index("security_audit_logs_actor_id_idx").on(table.actorId),
+    index("security_audit_logs_target_user_id_idx").on(table.targetUserId),
+  ],
+);
+
+// ---------------------------------------------------------------------------
 // Drizzle Relations
 // ---------------------------------------------------------------------------
 
@@ -256,6 +312,20 @@ export const orderAuditLogsRelations = relations(orderAuditLogs, ({ one }) => ({
   }),
 }));
 
+export const securityAuditLogsRelations = relations(
+  securityAuditLogs,
+  ({ one }) => ({
+    actor: one(user, {
+      fields: [securityAuditLogs.actorId],
+      references: [user.id],
+    }),
+    targetUser: one(user, {
+      fields: [securityAuditLogs.targetUserId],
+      references: [user.id],
+    }),
+  }),
+);
+
 // ---------------------------------------------------------------------------
 // Inferred Types
 // ---------------------------------------------------------------------------
@@ -265,3 +335,5 @@ export type Provider = (typeof providerEnum.enumValues)[number];
 export type OrderStatus = (typeof orderStatusEnum.enumValues)[number];
 export type MailboxStatus = (typeof mailboxStatusEnum.enumValues)[number];
 export type ActorType = (typeof actorTypeEnum.enumValues)[number];
+export type SecurityAuditAction =
+  (typeof securityAuditActionEnum.enumValues)[number];

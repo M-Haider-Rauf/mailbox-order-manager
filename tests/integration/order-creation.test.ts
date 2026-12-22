@@ -213,6 +213,57 @@ describe("order creation integration", () => {
     ).rejects.toThrow(ConflictError);
   });
 
+  it("throws ConflictError if the same user reuses an idempotencyKey with different parameters", async () => {
+    const idempotencyKey = randomUUID();
+
+    const first = await OrderService.createOrder(
+      { id: testUserId },
+      {
+        domain: "mismatch-first.example.com",
+        provider: "google",
+        mailboxCount: 2,
+        idempotencyKey,
+      },
+    );
+    createdOrderIds.add(first.id);
+
+    await expect(
+      OrderService.createOrder(
+        { id: testUserId },
+        {
+          domain: "mismatch-second.example.com",
+          provider: "google",
+          mailboxCount: 2,
+          idempotencyKey,
+        },
+      ),
+    ).rejects.toThrow(ConflictError);
+
+    await expect(
+      OrderService.createOrder(
+        { id: testUserId },
+        {
+          domain: "mismatch-first.example.com",
+          provider: "microsoft",
+          mailboxCount: 2,
+          idempotencyKey,
+        },
+      ),
+    ).rejects.toThrow(ConflictError);
+
+    await expect(
+      OrderService.createOrder(
+        { id: testUserId },
+        {
+          domain: "mismatch-first.example.com",
+          provider: "google",
+          mailboxCount: 5,
+          idempotencyKey,
+        },
+      ),
+    ).rejects.toThrow(ConflictError);
+  });
+
   it("rejects invalid payloads via createOrderSchema and OrderService", async () => {
     const validKey = randomUUID();
 

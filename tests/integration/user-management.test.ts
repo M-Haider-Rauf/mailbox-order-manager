@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { verifyPassword } from "better-auth/crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/db";
-import { session, user } from "@/db/schema";
+import { securityAuditLogs, session, user } from "@/db/schema";
 import {
   ConflictError,
   ForbiddenError,
@@ -47,6 +47,9 @@ describe("user management integration", () => {
   });
 
   afterAll(async () => {
+    await db
+      .delete(securityAuditLogs)
+      .where(inArray(securityAuditLogs.actorId, [adminId, customerId]));
     await db.delete(user).where(inArray(user.id, [adminId, customerId]));
     await pool.end();
   });
@@ -105,7 +108,7 @@ describe("user management integration", () => {
     ).rejects.toThrow(ForbiddenError);
   });
 
-  it("allows users to change their own password and keeps their current session while revoking others", async () => {
+  it("allows users to change their own password, rotates their current session, revokes others, and writes an audit log", async () => {
     const created = await UserService.createUser(
       { id: adminId, role: "admin" },
       {
@@ -147,8 +150,8 @@ describe("user management integration", () => {
       ),
     ).rejects.toThrow(ValidationError);
 
-    // Valid change succeeds
-    await UserService.changeOwnPassword(
+    // Valid change succeeds and rotates session token
+    const result = await UserService.changeOwnPassword(
       { id: created.id },
       {
         currentPassword: "OldPassword123!",
@@ -157,6 +160,10 @@ describe("user management integration", () => {
       },
       currentToken,
     );
+
+    expect(result.rotatedSessionToken).toBeTruthy();
+    expect(result.rotatedSessionToken).not.toBe(currentToken);
+    expect(result.rotatedSessionToken).not.toBe(otherToken);
 
     const hash = await UserRepository.findCredentialPasswordHash(created.id);
     expect(
@@ -171,10 +178,21 @@ describe("user management integration", () => {
       .from(session)
       .where(eq(session.userId, created.id));
     expect(remainingSessions).toHaveLength(1);
-    expect(remainingSessions[0]?.token).toBe(currentToken);
+    expect(remainingSessions[0]?.token).toBe(result.rotatedSessionToken);
+
+    const auditRows = await db
+      .select()
+      .from(securityAuditLogs)
+      .where(
+        and(
+          eq(securityAuditLogs.targetUserId, created.id),
+          eq(securityAuditLogs.action, "user.password_changed"),
+        ),
+      );
+    expect(auditRows).toHaveLength(1);
   });
 
-  it("allows admin to reset another user's password and revoke their sessions", async () => {
+  it("allows admin to reset another user's password, blocks self-reset, revokes sessions, and writes an audit log", async () => {
     const created = await UserService.createUser(
       { id: adminId, role: "admin" },
       {
@@ -193,10 +211,19 @@ describe("user management integration", () => {
       expiresAt: new Date(Date.now() + 60_000),
     });
 
+    // Non-admin reset forbidden
     await expect(
       UserService.adminSetUserPassword(
         { id: customerId, role: "customer" },
         { userId: created.id, newPassword: "AdminSetPassword789!" },
+      ),
+    ).rejects.toThrow(ForbiddenError);
+
+    // Admin self-reset forbidden (must use Account Settings with current password)
+    await expect(
+      UserService.adminSetUserPassword(
+        { id: adminId, role: "admin" },
+        { userId: adminId, newPassword: "AdminSelfReset789!" },
       ),
     ).rejects.toThrow(ForbiddenError);
 
@@ -215,6 +242,18 @@ describe("user management integration", () => {
       .from(session)
       .where(eq(session.userId, created.id));
     expect(sessions).toHaveLength(0);
+
+    const auditRows = await db
+      .select()
+      .from(securityAuditLogs)
+      .where(
+        and(
+          eq(securityAuditLogs.targetUserId, created.id),
+          eq(securityAuditLogs.action, "user.password_reset_by_admin"),
+        ),
+      );
+    expect(auditRows).toHaveLength(1);
+    expect(auditRows[0]?.actorId).toBe(adminId);
   });
 
   it("allows admin to disable and re-enable accounts, revoking active sessions and blocking self-disable", async () => {
@@ -271,5 +310,75 @@ describe("user management integration", () => {
       { userId: created.id, disabled: false },
     );
     expect(enabledRecord.disabled).toBe(false);
+
+    const auditRows = await db
+      .select()
+      .from(securityAuditLogs)
+      .where(eq(securityAuditLogs.targetUserId, created.id));
+    expect(auditRows.map((r) => r.action)).toEqual(
+      expect.arrayContaining(["user.created", "user.disabled", "user.enabled"]),
+    );
+  });
+
+  it("paginates and filters admin users accurately with literal search", async () => {
+    const prefix = randomUUID();
+    const u1 = await UserService.createUser(
+      { id: adminId, role: "admin" },
+      {
+        name: `Alice ${prefix}`,
+        email: `${prefix}-1@example.com`,
+        password: "UserPassword123!",
+        role: "customer",
+      },
+    );
+    const u2 = await UserService.createUser(
+      { id: adminId, role: "admin" },
+      {
+        name: `Bob ${prefix}`,
+        email: `${prefix}-2@example.com`,
+        password: "UserPassword123!",
+        role: "admin",
+      },
+    );
+    createdUserIds.add(u1.id);
+    createdUserIds.add(u2.id);
+
+    await UserService.setUserDisabled(
+      { id: adminId, role: "admin" },
+      { userId: u1.id, disabled: true },
+    );
+
+    const page1 = await UserRepository.findPaginatedWithOrderCounts({
+      q: prefix.toUpperCase(),
+      page: 1,
+      limit: 1,
+    });
+    expect(page1).toMatchObject({ total: 2, totalPages: 2, page: 1, limit: 1 });
+    expect(page1.items).toHaveLength(1);
+
+    const disabledOnly = await UserRepository.findPaginatedWithOrderCounts({
+      q: prefix,
+      status: "disabled",
+      page: 1,
+      limit: 10,
+    });
+    expect(disabledOnly.total).toBe(1);
+    expect(disabledOnly.items[0]?.id).toBe(u1.id);
+
+    const adminsOnly = await UserRepository.findPaginatedWithOrderCounts({
+      q: prefix,
+      role: "admin",
+      page: 1,
+      limit: 10,
+    });
+    expect(adminsOnly.total).toBe(1);
+    expect(adminsOnly.items[0]?.id).toBe(u2.id);
+
+    const wildcard = await UserRepository.findPaginatedWithOrderCounts({
+      q: "%",
+      page: 1,
+      limit: 10,
+    });
+    expect(wildcard.total).toBe(0);
   });
 });

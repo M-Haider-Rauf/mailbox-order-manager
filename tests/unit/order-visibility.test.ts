@@ -12,7 +12,32 @@ vi.mock("@/repositories/order.repository", () => ({
       status: "FAILED",
       errorMessage: "Order diagnostic",
       mailboxes: [{ status: "FAILED", errorMessage: "Mailbox diagnostic" }],
-      auditLogs: [{ toStatus: "FAILED", reason: "Worker diagnostic" }],
+      auditLogs: [
+        {
+          toStatus: "PENDING",
+          actorId: "owner",
+          actorType: "user",
+          actorEmail: "owner@example.org",
+          actorName: "Owner",
+          reason: "Order created",
+        },
+        {
+          toStatus: "FAILED",
+          actorId: null,
+          actorType: "worker",
+          actorEmail: null,
+          actorName: null,
+          reason: "Worker diagnostic",
+        },
+        {
+          toStatus: "PENDING",
+          actorId: "admin-1",
+          actorType: "user",
+          actorEmail: "admin@internal.example",
+          actorName: "Internal Admin",
+          reason: "Admin initiated retry",
+        },
+      ],
     }),
   },
 }));
@@ -28,28 +53,64 @@ async function status(role: "customer" | "admin", userId: string) {
 }
 
 describe("order status visibility", () => {
-  it("returns failure statuses without diagnostics to the owner", async () => {
+  it("returns failure statuses without diagnostics or admin identity to the owner and sets no-store headers", async () => {
     const response = await status("customer", "owner");
     expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store, private");
+    expect(response.headers.get("vary")).toBe("Cookie");
+
     const { data } = await response.json();
     expect(data).toMatchObject({
       status: "FAILED",
       errorMessage: null,
       mailboxes: [{ status: "FAILED", errorMessage: null }],
-      auditLogs: [{ toStatus: "FAILED", reason: null }],
+      auditLogs: [
+        {
+          toStatus: "PENDING",
+          actorId: "owner",
+          actorEmail: "owner@example.org",
+          actorName: "Owner",
+          reason: null,
+        },
+        {
+          toStatus: "FAILED",
+          actorType: "worker",
+          reason: null,
+        },
+        {
+          toStatus: "PENDING",
+          actorId: null,
+          actorEmail: null,
+          actorName: "Administrator",
+          reason: null,
+        },
+      ],
     });
   });
 
-  it("retains the full diagnostics for admins", async () => {
+  it("retains full diagnostics and admin actor details for admins", async () => {
     const response = await status("admin", "admin");
+    expect(response.status).toBe(200);
     expect((await response.json()).data).toMatchObject({
       errorMessage: "Order diagnostic",
       mailboxes: [{ errorMessage: "Mailbox diagnostic" }],
-      auditLogs: [{ reason: "Worker diagnostic" }],
+      auditLogs: [
+        { actorEmail: "owner@example.org", reason: "Order created" },
+        { reason: "Worker diagnostic" },
+        {
+          actorId: "admin-1",
+          actorEmail: "admin@internal.example",
+          actorName: "Internal Admin",
+          reason: "Admin initiated retry",
+        },
+      ],
     });
   });
 
-  it("denies other customers access", async () => {
-    expect((await status("customer", "other")).status).toBe(403);
+  it("denies other customers access with no-store headers", async () => {
+    const response = await status("customer", "other");
+    expect(response.status).toBe(403);
+    expect(response.headers.get("cache-control")).toBe("no-store, private");
+    expect(response.headers.get("vary")).toBe("Cookie");
   });
 });

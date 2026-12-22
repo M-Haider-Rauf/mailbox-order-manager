@@ -7,6 +7,7 @@ export type ErrorCode =
   | "NOT_FOUND"
   | "CONFLICT"
   | "INVALID_STATE_TRANSITION"
+  | "RATE_LIMITED"
   | "INTERNAL_ERROR";
 
 export class AppError extends Error {
@@ -65,6 +66,15 @@ export class ConflictError extends AppError {
 export class InvalidStateTransitionError extends AppError {
   constructor(message = "Invalid state transition", details?: unknown) {
     super(409, "INVALID_STATE_TRANSITION", message, details);
+  }
+}
+
+export class TooManyRequestsError extends AppError {
+  constructor(
+    message = "Too many requests. Please try again later.",
+    details?: unknown,
+  ) {
+    super(429, "RATE_LIMITED", message, details);
   }
 }
 
@@ -142,5 +152,14 @@ export function handleActionError(error: unknown): ActionResult<never> {
 
 export function handleApiError(error: unknown): Response {
   const { statusCode, payload } = formatErrorPayload(error);
-  return Response.json({ error: payload }, { status: statusCode });
+  return Response.json(
+    { error: payload },
+    {
+      status: statusCode,
+      headers: {
+        "Cache-Control": "no-store, private",
+        Vary: "Cookie",
+      },
+    },
+  );
 }

@@ -64,6 +64,7 @@ export const UserService = {
         email: parsed.email,
         role: parsed.role,
         passwordHash,
+        actorId: adminActor.id,
       });
     } catch (error) {
       if (isPgUniqueViolation(error)) {
@@ -81,7 +82,7 @@ export const UserService = {
     actor: Pick<UserServiceActor, "id">,
     input: unknown,
     currentSessionToken?: string,
-  ): Promise<{ updated: true }> {
+  ): Promise<{ updated: true; rotatedSessionToken?: string }> {
     const parsed = changeOwnPasswordSchema.parse(input);
 
     const currentHash = await UserRepository.findCredentialPasswordHash(
@@ -105,24 +106,37 @@ export const UserService = {
     }
 
     const newHash = await hashPassword(parsed.newPassword);
-    await UserRepository.updatePasswordHash(actor.id, newHash, {
-      revokeSessions: true,
-      keepSessionToken: currentSessionToken,
-    });
+    const { rotatedSessionToken } = await UserRepository.updatePasswordHash(
+      actor.id,
+      newHash,
+      {
+        rotateSessionToken: true,
+        currentSessionToken,
+        actorId: actor.id,
+        auditAction: "user.password_changed",
+      },
+    );
 
-    return { updated: true };
+    return rotatedSessionToken
+      ? { updated: true, rotatedSessionToken }
+      : { updated: true };
   },
 
   async adminSetUserPassword(
     adminActor: UserServiceActor,
     input: unknown,
-    currentSessionToken?: string,
   ): Promise<{ userId: string; updated: true }> {
     if (adminActor.role !== "admin") {
       throw new ForbiddenError("Only admins can change another user's password");
     }
 
     const parsed = adminSetUserPasswordSchema.parse(input);
+
+    if (parsed.userId === adminActor.id) {
+      throw new ForbiddenError(
+        "Use Account Settings to change your own password",
+      );
+    }
 
     const target = await UserRepository.findById(parsed.userId);
     if (!target) {
@@ -132,8 +146,8 @@ export const UserService = {
     const newHash = await hashPassword(parsed.newPassword);
     await UserRepository.updatePasswordHash(target.id, newHash, {
       revokeSessions: parsed.revokeSessions,
-      keepSessionToken:
-        target.id === adminActor.id ? currentSessionToken : undefined,
+      actorId: adminActor.id,
+      auditAction: "user.password_reset_by_admin",
     });
 
     return { userId: target.id, updated: true };
@@ -156,6 +170,7 @@ export const UserService = {
     const updated = await UserRepository.setUserDisabled(
       parsed.userId,
       parsed.disabled,
+      adminActor.id,
     );
     if (!updated) {
       throw new NotFoundError("User not found");

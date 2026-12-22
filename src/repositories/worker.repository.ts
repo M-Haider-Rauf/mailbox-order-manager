@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, lt } from "drizzle-orm";
 import { db } from "@/db";
 import { mailboxes, orderAuditLogs, orders } from "@/db/schema";
 import { assertValidTransition } from "@/domain/order-state-machine";
@@ -126,5 +126,49 @@ export const WorkerRepository = {
         errorMessage,
       })
       .where(eq(mailboxes.id, mailboxId));
+  },
+
+  /**
+   * Transitions orders stuck in PROVISIONING past `leaseTimeoutMs` to FAILED
+   * using FOR UPDATE SKIP LOCKED so crashed workers do not wedge orders forever.
+   */
+  async reclaimStaleProvisioningOrders(
+    leaseTimeoutMs: number,
+  ): Promise<number> {
+    const cutoff = new Date(Date.now() - Math.max(1, leaseTimeoutMs));
+
+    return db.transaction(async (tx) => {
+      const staleOrders = await tx
+        .select()
+        .from(orders)
+        .where(
+          and(eq(orders.status, "PROVISIONING"), lt(orders.updatedAt, cutoff)),
+        )
+        .for("update", { skipLocked: true });
+
+      for (const stale of staleOrders) {
+        assertValidTransition(stale.status, "FAILED", "worker");
+
+        await tx
+          .update(orders)
+          .set({
+            status: "FAILED",
+            errorMessage:
+              "Provisioning timed out before completion; an administrator can retry this order.",
+          })
+          .where(eq(orders.id, stale.id));
+
+        await tx.insert(orderAuditLogs).values({
+          orderId: stale.id,
+          fromStatus: "PROVISIONING",
+          toStatus: "FAILED",
+          actorId: null,
+          actorType: "worker",
+          reason: "Worker provisioning lease expired",
+        });
+      }
+
+      return staleOrders.length;
+    });
   },
 };
