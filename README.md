@@ -1,6 +1,6 @@
 # Mailbox Order Manager
 
-> **Demo Video:** _[Add demo video link here]_
+> **Demo Video:** _[https://youtu.be/YvSrndyRE0g]_
 
 An internal full-stack application for ordering, provisioning, and managing pre-warmed **Google Workspace** and **Microsoft 365** mailboxes. Built with Next.js (App Router, strict TypeScript), PostgreSQL, Drizzle ORM, Better Auth, Zod, Tailwind CSS, and Vitest.
 
